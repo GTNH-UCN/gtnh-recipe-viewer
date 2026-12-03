@@ -1,0 +1,6 @@
+**/target/
+viewer/gtnh-recipe-viewer/dist/
+2026-*.json
+recipes-converted.json
+*.jar
+*.zip
