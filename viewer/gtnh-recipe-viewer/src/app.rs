@@ -36,6 +36,8 @@ pub struct GtnhRecipeViewerApp {
     #[serde(skip)]
     opened_windows: std::collections::HashMap<String, bool>,
     #[serde(skip)]
+    pending_bytes: Option<Vec<u8>>,
+    #[serde(skip)]
     file_channel: (Sender<Vec<u8>>, Receiver<Vec<u8>>),
     #[serde(skip)]
     status_channel: (Sender<String>, Receiver<String>),
@@ -49,12 +51,13 @@ impl Default for GtnhRecipeViewerApp {
     fn default() -> Self {
         Self {
             // Example stuff:
-            label: "Hello World!".to_owned(),
+            label: String::new(),
             filename: None,
             recipes_json: None,
             search_results: vec![],
             selection: Default::default(),
             opened_windows: Default::default(),
+            pending_bytes: None,
             file_channel: channel(),
             status_channel: channel(),
             autoload_started: false,
@@ -66,8 +69,26 @@ impl Default for GtnhRecipeViewerApp {
 impl GtnhRecipeViewerApp {
     /// Called once before the first frame.
     pub fn new(cc: &eframe::CreationContext<'_>) -> Self {
-        // This is also where you can customize the look and feel of egui using
-        // `cc.egui_ctx.set_visuals` and `cc.egui_ctx.set_fonts`.
+        // egui's bundled fonts contain no CJK glyphs, so Chinese item and
+        // fluid names would render as boxes. Embed a subsetted Noto Sans SC
+        // (glyph set = GTNH zh_CN vocabulary + all recipe data characters)
+        // as a fallback font for both font families.
+        let mut fonts = egui::FontDefinitions::default();
+        fonts.font_data.insert(
+            "noto_cjk".to_owned(),
+            egui::FontData::from_static(include_bytes!("../assets/noto-cjk.ttf")),
+        );
+        fonts
+            .families
+            .entry(egui::FontFamily::Proportional)
+            .or_default()
+            .push("noto_cjk".to_owned());
+        fonts
+            .families
+            .entry(egui::FontFamily::Monospace)
+            .or_default()
+            .push("noto_cjk".to_owned());
+        cc.egui_ctx.set_fonts(fonts);
 
         // Load previous app state (if any).
         // Note that you must enable the `persistence` feature for this to work.
@@ -177,7 +198,7 @@ impl GtnhRecipeViewerApp {
             .body(|mut body| {
                 body.rows(text_height, self.search_results.len(), |mut row| {
                     let row_index = row.index();
-                    let search_result = self.search_results.iter().nth(row_index).unwrap();
+                    let search_result = &self.search_results[row_index];
 
                     let recipe_and_machine = RecipeAndMachine {
                         machine_name: search_result.0.clone(),
@@ -252,7 +273,7 @@ impl GtnhRecipeViewerApp {
 
     fn toggle_row_selection(&mut self, row_index: usize, row_response: &egui::Response) {
         if row_response.clicked() {
-            let search_result = self.search_results.iter().nth(row_index).unwrap();
+            let search_result = &self.search_results[row_index];
             let recipe_and_machine = RecipeAndMachine {
                 recipe: search_result.1.clone(),
                 machine_name: search_result.0.clone(),
@@ -340,15 +361,20 @@ impl eframe::App for GtnhRecipeViewerApp {
             self.status = status;
         }
 
-        if let None = self.recipes_json {
-            if let Some(path) = &self.filename {
+        if self.recipes_json.is_none() {
+            if let Some(bytes) = self.pending_bytes.take() {
+                // Parsing blocks the UI thread for a few seconds; it runs on
+                // the frame after the "parsing" status has been painted, so
+                // the user at least sees what is happening.
+                self.recipes_json = Some(gtnh_recipe_lib::load_bytes(bytes));
+                self.status = String::new();
+            } else if let Some(path) = &self.filename {
                 self.recipes_json = Some(gtnh_recipe_lib::load_file(path));
-            } else {
-                if let Ok(text) = self.file_channel.1.try_recv() {
-                    self.status = "正在解析配方数据…".to_owned();
-                    self.recipes_json = Some(gtnh_recipe_lib::load_bytes(text));
-                    self.status = String::new();
-                }
+            } else if let Ok(text) = self.file_channel.1.try_recv() {
+                self.pending_bytes = Some(text);
+                self.status =
+                    "正在解析配方数据…（约需几秒，期间页面会短暂无响应）".to_owned();
+                ctx.request_repaint();
             }
         }
 

@@ -12,9 +12,9 @@
     <!-- config for our rust wasm binary. go to https://trunkrs.dev/assets/#rust for more customization -->
     
 <script type="module">
-import init, * as bindings from '/gtnh-recipe-viewer-1e9390adae8ff33f.js';
+import init, * as bindings from '/gtnh-recipe-viewer-67cf87cca1179779.js';
 
-const wasm = await init('/gtnh-recipe-viewer-c7e53663d4a4875d_bg.wasm');
+const wasm = await init('/gtnh-recipe-viewer-6a52e1ee8ffc8f65_bg.wasm');
 
 
 window.wasmBindings = bindings;
@@ -128,7 +128,7 @@ dispatchEvent(new CustomEvent("TrunkApplicationStarted", {detail: {wasm}}));
             }
         }
     </style>
-<link rel="modulepreload" href="/gtnh-recipe-viewer-1e9390adae8ff33f.js" crossorigin="anonymous" integrity="sha384-UWDG4Klmwj3HoKguGqJ54irpbkArwWvZ2QV1Z29YJlYL3nKIHi9cVJl4dAAdrXHs"><link rel="preload" href="/gtnh-recipe-viewer-c7e53663d4a4875d_bg.wasm" crossorigin="anonymous" integrity="sha384-0SDRgtChLF3Z7q7qVCK1+XJYPH+o6EQSXleqKGhMTBIAhW77nZhCTSV+oe1MtDtL" as="fetch" type="application/wasm"></head>
+<link rel="modulepreload" href="/gtnh-recipe-viewer-67cf87cca1179779.js" crossorigin="anonymous" integrity="sha384-i9yFEjNkgHdsJiNhtSEewklU4fVYyIU1kqvZwmTEGo47WfviIbfKrSOEbJVHk2t4"><link rel="preload" href="/gtnh-recipe-viewer-6a52e1ee8ffc8f65_bg.wasm" crossorigin="anonymous" integrity="sha384-mIJ0Q6bHBTtWuvl5RzUIkbXyn1/s3/UGiDgIpIpbbAQ/u5f6+DYtJEBgVB/x2ZFC" as="fetch" type="application/wasm"></head>
 
 <body>
     <!-- The WASM code will resize the canvas dynamically -->

@@ -17,7 +17,8 @@
    `GregTech.lang`（Material 词典）与全部 zh_CN.lang 的 `fluid.*` 条目、裂化流体命名规律等
    生成 `fluid-map.json`（1,032 条），补完后流体中文覆盖率 98.9%（1,418 / 1,434 种）。
    仍未补上的 16 种多为装罐机的占位流体与个别新材质（dubnium 等），欢迎 PR 补名。
-4. 配方 JSON 约 124 MB，gzip 后只有约 5.8 MB（`recipes.json.gz`），放在站点根目录，
+4. 配方 JSON 约 124 MB；网页版只保留 GT 机器配方（`make_site_data.py`），
+   56 MB、gzip 后约 3.6 MB（`recipes.json.gz`），放在站点根目录，
    查看器打开时自动下载、解压、解析。
 
 ## 查看器
@@ -26,6 +27,10 @@
 
 - 打开网页时自动 fetch 同源的 `recipes.json.gz` 并用 flate2 解压加载（原版只能手动选文件）；
 - 加载状态提示为中文；
+- 内嵌子集化的 Noto Sans SC 字体（egui 自带字体没有中文字形，不嵌会全是方框）；
+  字形集 = 汉化仓库全部中文词条用字 + 配方数据中出现的字符，约 1.2 MB；
+- 搜索先走子串包含匹配（覆盖绝大多数真实查询），未命中再用 jaro-winkler 模糊匹配，
+  并在首个命中处短路；表格行改为直接下标访问（原版每行 `iter().nth()` 是 O(n)）；
 - Cargo 依赖增加 `ehttp`（wasm）与 `flate2`。
 
 `site/` 是已构建好的静态站点（release WASM + `recipes.json.gz`），可直接部署。
@@ -47,7 +52,7 @@ trunk build --release   # 需要 trunk 与 wasm32 目标
 - 查看器 UI 只能搜 GT 机器配方；导出里的 shaped / shapeless / smelting 等原版配方
   在 lib 中只按原始数据保存，界面里搜不到。
 - 搜索是 jaro-winkler 模糊匹配（阈值 0.7），结果偏噪；没有图标，没有 NEI 式物品页导航。
-- 浏览器里解析 124 MB JSON 需要几秒到几十秒（视设备而定），内存占用较高。
+- 浏览器里解析 56 MB JSON 需要几秒（视设备而定），解析期间页面会短暂无响应，属正常现象。
 
 ## 致谢
 

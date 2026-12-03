@@ -34,69 +34,53 @@ impl JsonFormat {
         let mut results = Vec::<(String, GregtechRecipe)>::new();
 
         const SEARCH_THRESHOLD: f64 = 0.7;
-        
+
+        fn name_matches(name: &str, keyword: &str, keyword_lower: &str) -> bool {
+            // Fast path: plain substring match. Covers nearly all real
+            // queries (including Chinese names) at a fraction of the cost
+            // of a fuzzy comparison over ~200k recipes.
+            if name.to_lowercase().contains(keyword_lower) {
+                return true;
+            }
+            jaro_winkler(name, keyword) > SEARCH_THRESHOLD
+        }
+
+        fn ingredient_matches(
+            unlocalized_name: &Option<String>,
+            localized_name: &Option<String>,
+            keyword: &str,
+            keyword_lower: &str,
+        ) -> bool {
+            unlocalized_name
+                .as_deref()
+                .is_some_and(|n| name_matches(n, keyword, keyword_lower))
+                || localized_name
+                    .as_deref()
+                    .is_some_and(|n| name_matches(n, keyword, keyword_lower))
+        }
+
+        let keyword_lower = keyword.to_lowercase();
+
         for source in &self.sources {
             for machine in &source.machines {
                 for recipe in &machine.recipes {
-                    let mut found = false;
-                    for item in &recipe.item_inputs {
-                        if let Some(ref unlocalized_name) = item.unlocalized_name {
-                            if jaro_winkler(unlocalized_name, &keyword) > SEARCH_THRESHOLD {
-                                found = true;
-                                continue;
-                            }
-                        }
-                        if let Some(ref localized_name) = item.localized_name {
-                            if jaro_winkler(localized_name, &keyword) > SEARCH_THRESHOLD {
-                                found = true;
-                                continue;
-                            }
-                        }
-                    }
-                    for item in &recipe.item_outputs {
-                        if let Some(ref unlocalized_name) = item.unlocalized_name {
-                            if jaro_winkler(unlocalized_name, &keyword) > SEARCH_THRESHOLD {
-                                found = true;
-                                continue;
-                            }
-                        }
-                        if let Some(ref localized_name) = item.localized_name {
-                            if jaro_winkler(localized_name, &keyword) > SEARCH_THRESHOLD {
-                                found = true;
-                                continue;
-                            }
-                        }
-                    }
-                    for fluid in &recipe.fluid_inputs {
-                        if let Some(ref unlocalized_name) = fluid.unlocalized_name {
-                            if jaro_winkler(unlocalized_name, &keyword) > SEARCH_THRESHOLD {
-                                found = true;
-                                continue;
-                            }
-                        }
-                        if let Some(ref localized_name) = fluid.localized_name {
-                            if jaro_winkler(localized_name, &keyword) > SEARCH_THRESHOLD {
-                                found = true;
-                                continue;
-                            }
-                        }
-                    }
-                    for fluid in &recipe.fluid_outputs {
-                        if let Some(ref unlocalized_name) = fluid.unlocalized_name {
-                            if jaro_winkler(unlocalized_name, &keyword) > SEARCH_THRESHOLD {
-                                found = true;
-                                continue;
-                            }
-                        }
-                        if let Some(ref localized_name) = fluid.localized_name {
-                            if jaro_winkler(localized_name, &keyword) > SEARCH_THRESHOLD {
-                                found = true;
-                                continue;
-                            }
-                        }
-                    }
+                    let found = recipe
+                        .item_inputs
+                        .iter()
+                        .any(|i| ingredient_matches(&i.unlocalized_name, &i.localized_name, keyword, &keyword_lower))
+                        || recipe
+                            .item_outputs
+                            .iter()
+                            .any(|i| ingredient_matches(&i.unlocalized_name, &i.localized_name, keyword, &keyword_lower))
+                        || recipe
+                            .fluid_inputs
+                            .iter()
+                            .any(|f| ingredient_matches(&f.unlocalized_name, &f.localized_name, keyword, &keyword_lower))
+                        || recipe
+                            .fluid_outputs
+                            .iter()
+                            .any(|f| ingredient_matches(&f.unlocalized_name, &f.localized_name, keyword, &keyword_lower));
                     if found {
-                        //dbg!(recipe);
                         results.push((machine.name.clone(), recipe.clone()))
                     };
                 }
@@ -105,4 +89,5 @@ impl JsonFormat {
 
         results
     }
+
 }
